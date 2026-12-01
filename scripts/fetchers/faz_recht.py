@@ -1,38 +1,20 @@
-"""FAZ.NET legal-news feeds.
+"""FAZ.NET legal news via the "Einspruch" column.
 
-No single "Recht" rubric feed exists, but two real, verified feeds cover it
-jointly: "Recht & Steuern" (under Wirtschaft) and "Staat und Recht" (under
-Politik). Both returned distinct, valid RSS content when checked directly
-with requests (an earlier check through a different fetch path was blocked,
-but plain HTTP requests work fine).
+The two rubric feeds originally used here ("Recht & Steuern", "Staat und
+Recht") turned out to be abandoned -- their newest items were from 2023 and
+2017 respectively, even though the feed URLs themselves still return 200.
+"Einspruch" (FAZ's actual legal-affairs column) is live and updated on most
+weekdays: https://www.faz.net/rss/premium/einspruch/. Some Einspruch pieces
+are paywalled (FAZ+), but we only ever link out to the title, never show
+full text, so that's not a problem here.
 """
 
-from .common import FetchError, NewsItem, fetch_rss
+from .common import NewsItem, fetch_rss
 
-FEED_URLS = [
-    "https://www.faz.net/rss/aktuell/wirtschaft/recht-steuern/",
-    "https://www.faz.net/rss/aktuell/politik/staat-und-recht/",
-]
+FEED_URL = "https://www.faz.net/rss/premium/einspruch/"
 SOURCE = "FAZ Recht"
-SOURCE_URL = "https://www.faz.net/aktuell/wirtschaft/recht-steuern/"
+SOURCE_URL = "https://www.faz.net/einspruch/"
 
 
 def fetch() -> list[NewsItem]:
-    seen_urls = set()
-    items = []
-    errors = []
-    for feed_url in FEED_URLS:
-        try:
-            feed_items = fetch_rss(feed_url, SOURCE)
-        except FetchError as exc:
-            errors.append(str(exc))
-            continue
-        for item in feed_items:
-            if item.url in seen_urls:
-                continue
-            seen_urls.add(item.url)
-            items.append(item)
-
-    if errors and len(errors) == len(FEED_URLS):
-        raise FetchError("; ".join(errors))
-    return items
+    return fetch_rss(FEED_URL, SOURCE)

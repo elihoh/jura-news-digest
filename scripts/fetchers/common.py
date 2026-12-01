@@ -4,15 +4,36 @@ and German date parsing used by the HTML scrapers."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
+import time
 from time import mktime
 
 import feedparser
 import requests
 
 REQUEST_TIMEOUT = 15
+RETRY_ATTEMPTS = 3
+RETRY_BACKOFF_SECONDS = 4  # multiplied by attempt number: 4s, 8s
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; juris-news-digest/1.0; personal use)"
 }
+
+
+def _get_with_retries(url: str) -> requests.Response:
+    """GET with a few retries for transient failures (connection reset, timeout).
+    Some .de government sites intermittently reset connections from cloud/CI
+    IP ranges; a short retry sometimes gets through even when a single
+    attempt doesn't. If every attempt fails, raises FetchError."""
+    last_exc = None
+    for attempt in range(1, RETRY_ATTEMPTS + 1):
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            resp.raise_for_status()
+            return resp
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt < RETRY_ATTEMPTS:
+                time.sleep(RETRY_BACKOFF_SECONDS * attempt)
+    raise FetchError(f"{url} nicht erreichbar nach {RETRY_ATTEMPTS} Versuchen ({last_exc})") from last_exc
 
 GERMAN_MONTHS = {
     "januar": 1, "februar": 2, "märz": 3, "maerz": 3, "april": 4, "mai": 5,
@@ -73,13 +94,13 @@ def parse_german_date(text: str) -> datetime | None:
 
 
 def fetch_html(url: str) -> str:
-    """GET a page's HTML. Raises FetchError on any network/HTTP failure."""
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
-        resp.raise_for_status()
-        return resp.text
-    except requests.RequestException as exc:
-        raise FetchError(f"{url} nicht erreichbar ({exc})") from exc
+    """GET a page's HTML. Raises FetchError if every retry fails."""
+    return _get_with_retries(url).text
+
+
+def fetch_json(url: str) -> dict:
+    """GET a JSON API response. Raises FetchError if every retry fails."""
+    return _get_with_retries(url).json()
 
 
 def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_entry) -> list[NewsItem]:
@@ -120,14 +141,9 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
 
 
 def fetch_rss(url: str, source: str) -> list[NewsItem]:
-    """Parse an RSS/Atom feed into NewsItems. Raises FetchError on network/HTTP
-    failure; a feed that fetches fine but has no entries just yields []."""
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
-        resp.raise_for_status()
-    except requests.RequestException as exc:
-        raise FetchError(f"{url} nicht erreichbar ({exc})") from exc
-
+    """Parse an RSS/Atom feed into NewsItems. Raises FetchError if every retry
+    fails; a feed that fetches fine but has no entries just yields []."""
+    resp = _get_with_retries(url)
     parsed = feedparser.parse(resp.content)
     items = []
     for entry in parsed.entries:
