@@ -1,25 +1,18 @@
-"""Scraper for the Oberverwaltungsgericht Hamburg (OVG).
+"""Oberverwaltungsgericht Hamburg (OVG).
 
-No RSS feed. The justiz.hamburg.de press page mixes OVG and VG (Verwaltungsgericht)
-Hamburg releases; items are told apart only by a "Oberverwaltungsgericht Hamburg: "
-prefix on the headline, which is stripped off for the display title.
+No RSS feed. The listing lives on a shared justiz.hamburg.de page mixed in
+with VG (Verwaltungsgericht) Hamburg releases, told apart only by a text
+prefix on the headline -- no stable date field, no per-court filter. Rather
+than keep relying on that fragile text-matching, this stays a static link,
+consistent with how BVerfG and juris are handled.
 """
 
-from .common import NewsItem, fetch_html, parse_hamburg_justiz_teasers
+from .common import NewsItem
 
-LISTING_URL = "https://justiz.hamburg.de/gerichte/oberverwaltungsgericht/presse/aktuellepresseerklaerungen"
-BASE_URL = "https://justiz.hamburg.de"
 SOURCE = "OVG Hamburg"
-SOURCE_URL = LISTING_URL
-PREFIX = "Oberverwaltungsgericht Hamburg:"
-
-
-def _matches(headline: str, topline: str) -> str | None:
-    if headline.startswith(PREFIX):
-        return headline[len(PREFIX):].strip()
-    return None
+SOURCE_URL = "https://justiz.hamburg.de/gerichte/oberverwaltungsgericht/presse/aktuellepresseerklaerungen"
+NOTE = "Diese Quelle lässt sich nicht zuverlässig automatisiert abrufen."
 
 
 def fetch() -> list[NewsItem]:
-    html = fetch_html(LISTING_URL)  # raises FetchError on network failure
-    return parse_hamburg_justiz_teasers(html, BASE_URL, SOURCE, _matches)
+    return []

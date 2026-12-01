@@ -12,7 +12,7 @@ from .common import NewsItem
 
 SOURCE = "juris Nachrichten"
 SOURCE_URL = "https://www.juris.de/jportal/nav/news-abstracts/index.jsp"
-NOTE = "juris bietet keine offizielle Schnittstelle für diese Liste an, daher kein automatischer Abruf -- bitte direkt auf der Seite nachsehen."
+NOTE = "juris bietet keine offizielle Schnittstelle für diese Liste an, daher kein automatischer Abruf."
 
 
 def fetch() -> list[NewsItem]:
