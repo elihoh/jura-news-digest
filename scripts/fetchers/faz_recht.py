@@ -6,7 +6,8 @@ Recht") turned out to be abandoned -- their newest items were from 2023 and
 "Einspruch" (FAZ's actual legal-affairs column) is live and updated on most
 weekdays: https://www.faz.net/rss/premium/einspruch/. Some Einspruch pieces
 are paywalled (FAZ+), but we only ever link out to the title, never show
-full text, so that's not a problem here.
+full text, so that's not a problem here. include_summary=True because this
+feed's <description> is a clean teaser sentence, not boilerplate.
 """
 
 from .common import NewsItem, fetch_rss
@@ -17,4 +18,4 @@ SOURCE_URL = "https://www.faz.net/einspruch/"
 
 
 def fetch() -> list[NewsItem]:
-    return fetch_rss(FEED_URL, SOURCE)
+    return fetch_rss(FEED_URL, SOURCE, include_summary=True)

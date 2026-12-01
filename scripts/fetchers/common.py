@@ -54,6 +54,7 @@ class NewsItem:
     url: str
     source: str
     published_at: datetime | None  # timezone-aware (UTC) when known; None if undetermined
+    summary: str | None = None  # short one-line teaser, only set where cleanly available
 
 
 def utc(dt: datetime) -> datetime:
@@ -140,9 +141,34 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
     return items
 
 
-def fetch_rss(url: str, source: str) -> list[NewsItem]:
+SUMMARY_MAX_LENGTH = 200
+
+
+def _clean_summary(raw: str) -> str | None:
+    """Strip HTML tags/entities from an RSS <description> and trim it to a
+    short teaser. Only call this on feeds known to carry a clean teaser
+    sentence there -- some feeds stuff boilerplate (title, image name,
+    timestamp) into description instead, which this won't untangle."""
+    import html as html_module
+
+    text = re.sub(r"<[^>]+>", " ", raw)
+    text = html_module.unescape(text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return None
+    if len(text) > SUMMARY_MAX_LENGTH:
+        text = text[:SUMMARY_MAX_LENGTH].rsplit(" ", 1)[0] + "…"
+    return text
+
+
+def fetch_rss(url: str, source: str, include_summary: bool = False) -> list[NewsItem]:
     """Parse an RSS/Atom feed into NewsItems. Raises FetchError if every retry
-    fails; a feed that fetches fine but has no entries just yields []."""
+    fails; a feed that fetches fine but has no entries just yields [].
+
+    `include_summary=True` pulls a cleaned one-line teaser from the feed's
+    <description>/<summary> -- only turn this on for feeds confirmed to put
+    a plain teaser sentence there (see fetcher docstrings), not as a default,
+    since many feeds put boilerplate there instead of a real summary."""
     resp = _get_with_retries(url)
     parsed = feedparser.parse(resp.content)
     items = []
@@ -160,7 +186,19 @@ def fetch_rss(url: str, source: str) -> list[NewsItem]:
         else:
             published_at = utc(datetime.now())
 
+        summary = None
+        if include_summary:
+            raw_summary = getattr(entry, "summary", None)
+            if raw_summary:
+                summary = _clean_summary(raw_summary)
+
         items.append(
-            NewsItem(title=title.strip(), url=link, source=source, published_at=published_at)
+            NewsItem(
+                title=title.strip(),
+                url=link,
+                source=source,
+                published_at=published_at,
+                summary=summary,
+            )
         )
     return items
