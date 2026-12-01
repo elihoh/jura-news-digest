@@ -47,7 +47,13 @@
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   .date { color: var(--muted); font-size: 0.8rem; display: block; margin-top: 2px; }
-  .empty { color: var(--muted); font-size: 0.9rem; font-style: italic; }
+  .empty, .error { font-size: 0.9rem; }
+  .empty { color: var(--muted); font-style: italic; }
+  .error { color: #c0392b; }
+  @media (prefers-color-scheme: dark) {
+    .error { color: #ff6b5e; }
+  }
+  .note { display: block; margin-top: 4px; font-style: normal; }
 </style>
 </head>
 <body>
@@ -59,7 +65,12 @@
 {% for group in groups %}
 <section>
   <h2>{{ group.name }}</h2>
-  {% if group.entries %}
+  {% if group.error %}
+  <p class="error">
+    ⚠️ Quelle aktuell nicht abrufbar ({{ group.error }}).
+    {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle</a>{% endif %}
+  </p>
+  {% elif group.entries %}
   <ul>
     {% for item in group.entries %}
     <li>
@@ -71,7 +82,11 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    {% if group.note %}<span class="note">{{ group.note }}</span>{% endif %}
+    {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle</a>{% endif %}
+  </p>
   {% endif %}
 </section>
 {% endfor %}

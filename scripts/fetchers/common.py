@@ -21,6 +21,12 @@ GERMAN_MONTHS = {
 }
 
 
+class FetchError(Exception):
+    """Raised when a source's listing genuinely couldn't be retrieved (network
+    failure, non-2xx response, or the page structure no longer matches what
+    we expect). build.py shows this as an error instead of "no recent news"."""
+
+
 @dataclass
 class NewsItem:
     title: str
@@ -66,15 +72,14 @@ def parse_german_date(text: str) -> datetime | None:
     return None
 
 
-def fetch_html(url: str) -> str | None:
-    """GET a page's HTML, returning None (never raising) on any failure so a
-    single broken source never aborts the whole build."""
+def fetch_html(url: str) -> str:
+    """GET a page's HTML. Raises FetchError on any network/HTTP failure."""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         resp.raise_for_status()
         return resp.text
-    except requests.RequestException:
-        return None
+    except requests.RequestException as exc:
+        raise FetchError(f"{url} nicht erreichbar ({exc})") from exc
 
 
 def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_entry) -> list[NewsItem]:
@@ -115,13 +120,13 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
 
 
 def fetch_rss(url: str, source: str) -> list[NewsItem]:
-    """Parse an RSS/Atom feed into NewsItems. Never raises; returns [] on failure
-    so one broken feed can't abort the whole build."""
+    """Parse an RSS/Atom feed into NewsItems. Raises FetchError on network/HTTP
+    failure; a feed that fetches fine but has no entries just yields []."""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         resp.raise_for_status()
-    except requests.RequestException:
-        return []
+    except requests.RequestException as exc:
+        raise FetchError(f"{url} nicht erreichbar ({exc})") from exc
 
     parsed = feedparser.parse(resp.content)
     items = []

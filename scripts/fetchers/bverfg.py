@@ -10,16 +10,15 @@ import re
 
 from bs4 import BeautifulSoup
 
-from .common import NewsItem, fetch_html, parse_german_date
+from .common import FetchError, NewsItem, fetch_html, parse_german_date
 
 OVERVIEW_URL = "https://www.bundesverfassungsgericht.de/DE/Presse/presse_node.html"
 SOURCE = "BVerfG"
+SOURCE_URL = OVERVIEW_URL
 
 
 def fetch() -> list[NewsItem]:
-    overview_html = fetch_html(OVERVIEW_URL)
-    if not overview_html:
-        return []
+    overview_html = fetch_html(OVERVIEW_URL)  # raises FetchError on network failure
 
     match = re.search(
         r'href="(https://www\.bundesverfassungsgericht\.de/SiteGlobals/Forms/Suche/'
@@ -27,12 +26,10 @@ def fetch() -> list[NewsItem]:
         overview_html,
     )
     if not match:
-        return []
+        raise FetchError("Link zur Pressemitteilungssuche nicht auf der Presse-Seite gefunden")
 
     listing_url = match.group(1).replace("&amp;", "&")
-    listing_html = fetch_html(listing_url)
-    if not listing_html:
-        return []
+    listing_html = fetch_html(listing_url)  # raises FetchError on network failure
 
     soup = BeautifulSoup(listing_html, "html.parser")
     items = []

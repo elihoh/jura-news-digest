@@ -13,6 +13,7 @@ import sys
 
 from jinja2 import Environment, FileSystemLoader
 
+from fetchers.common import FetchError
 from fetchers import (
     beck_aktuell,
     bgh,
@@ -49,16 +50,29 @@ def fetch_all():
     cutoff = datetime.now(timezone.utc) - MAX_AGE
     groups = []
     for module, display_name in SOURCES:
+        error = None
+        kept = []
         try:
             items = module.fetch()
-        except Exception as exc:  # a broken source must never break the whole page
-            print(f"[warn] {display_name} fetcher failed: {exc}", file=sys.stderr)
-            items = []
+        except FetchError as exc:
+            error = str(exc)
+            print(f"[warn] {display_name} nicht abrufbar: {exc}", file=sys.stderr)
+        except Exception as exc:  # unexpected bug: still report as "nicht abrufbar", never crash the build
+            error = f"unerwarteter Fehler: {exc}"
+            print(f"[warn] {display_name} fetcher crashed: {exc}", file=sys.stderr)
+        else:
+            kept = [i for i in items if i.published_at is None or i.published_at >= cutoff]
+            kept.sort(key=lambda i: i.published_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
-        kept = [i for i in items if i.published_at is None or i.published_at >= cutoff]
-        kept.sort(key=lambda i: i.published_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-
-        groups.append({"name": display_name, "entries": kept})
+        groups.append(
+            {
+                "name": display_name,
+                "entries": kept,
+                "error": error,
+                "source_url": getattr(module, "SOURCE_URL", None),
+                "note": getattr(module, "NOTE", None),
+            }
+        )
     return groups
 
 

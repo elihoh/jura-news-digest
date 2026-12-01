@@ -13,16 +13,15 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from .common import NewsItem, fetch_html, parse_german_date
+from .common import FetchError, NewsItem, fetch_html, parse_german_date
 
 LISTING_URL = "https://www.olg-hamm.nrw.de/behoerde/presse/Pressemitteilungen/index.php"
 SOURCE = "OLG Hamm"
+SOURCE_URL = LISTING_URL
 
 
 def fetch() -> list[NewsItem]:
-    listing_html = fetch_html(LISTING_URL)
-    if not listing_html:
-        return []
+    listing_html = fetch_html(LISTING_URL)  # raises FetchError on network failure
 
     soup = BeautifulSoup(listing_html, "html.parser")
     items = []
@@ -34,9 +33,11 @@ def fetch() -> list[NewsItem]:
         title = link.get_text(strip=True)
         detail_url = urljoin(LISTING_URL, link["href"])
 
-        detail_html = fetch_html(detail_url)
-        if not detail_html:
-            continue
+        try:
+            detail_html = fetch_html(detail_url)
+        except FetchError:
+            continue  # one unreachable detail page shouldn't drop the whole source
+
         detail_soup = BeautifulSoup(detail_html, "html.parser")
         date_el = detail_soup.select_one("div.bodyAttrib p") or detail_soup.select_one("div.subTitle p")
         published_at = parse_german_date(date_el.get_text()) if date_el else None

@@ -47,13 +47,19 @@
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
   .date { color: var(--muted); font-size: 0.8rem; display: block; margin-top: 2px; }
-  .empty { color: var(--muted); font-size: 0.9rem; font-style: italic; }
+  .empty, .error { font-size: 0.9rem; }
+  .empty { color: var(--muted); font-style: italic; }
+  .error { color: #c0392b; }
+  @media (prefers-color-scheme: dark) {
+    .error { color: #ff6b5e; }
+  }
+  .note { display: block; margin-top: 4px; font-style: normal; }
 </style>
 </head>
 <body>
 <header>
   <h1>Jura-News-Überblick</h1>
-  <span class="generated">Erzeugt am 01.12.2026 04:29 UTC</span>
+  <span class="generated">Erzeugt am 01.12.2026 04:50 UTC</span>
 </header>
 
 
@@ -146,7 +152,11 @@
 <section>
   <h2>FAZ Recht</h2>
   
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    
+    <a href="https://www.faz.net/aktuell/wirtschaft/recht-steuern/" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
@@ -332,21 +342,32 @@
 <section>
   <h2>BVerwG</h2>
   
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    
+    <a href="https://www.bverwg.de/" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
 <section>
   <h2>BVerfG</h2>
   
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="error">
+    ⚠️ Quelle aktuell nicht abrufbar (https://www.bundesverfassungsgericht.de/DE/Presse/presse_node.html nicht erreichbar (HTTPSConnectionPool(host=&#39;www.bundesverfassungsgericht.de&#39;, port=443): Read timed out. (read timeout=15))).
+    <a href="https://www.bundesverfassungsgericht.de/DE/Presse/presse_node.html" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
 <section>
   <h2>OLG Hamm</h2>
   
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    
+    <a href="https://www.olg-hamm.nrw.de/behoerde/presse/Pressemitteilungen/index.php" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
@@ -387,23 +408,22 @@
 <section>
   <h2>OVG Hamburg</h2>
   
-  <p class="empty">Keine aktuellen Einträge (oder Quelle gerade nicht abrufbar).</p>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    
+    <a href="https://justiz.hamburg.de/gerichte/oberverwaltungsgericht/presse/aktuellepresseerklaerungen" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
 <section>
   <h2>juris Nachrichten</h2>
   
-  <ul>
-    
-    <li>
-      <a href="https://www.juris.de/jportal/nav/news-abstracts/index.jsp" target="_blank" rel="noopener">juris Nachrichten – aktuelle Meldungen ansehen (Login für Volltexte nötig)</a>
-      
-      <span class="date">01.12.2026</span>
-      
-    </li>
-    
-  </ul>
+  <p class="empty">
+    Keine aktuellen Nachrichten der letzten Tage.
+    <span class="note">juris Nachrichten lässt sich nicht automatisiert abrufen (Liste wird per JavaScript geladen, Volltexte erfordern ein Abo).</span>
+    <a href="https://www.juris.de/jportal/nav/news-abstracts/index.jsp" target="_blank" rel="noopener">Direkt zur Quelle</a>
+  </p>
   
 </section>
 
