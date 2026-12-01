@@ -1,0 +1,145 @@
+"""Shared helpers for all fetchers: a normalized item type, HTTP defaults,
+and German date parsing used by the HTML scrapers."""
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import re
+from time import mktime
+
+import feedparser
+import requests
+
+REQUEST_TIMEOUT = 15
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; juris-news-digest/1.0; personal use)"
+}
+
+GERMAN_MONTHS = {
+    "januar": 1, "februar": 2, "märz": 3, "maerz": 3, "april": 4, "mai": 5,
+    "juni": 6, "juli": 7, "august": 8, "september": 9, "oktober": 10,
+    "november": 11, "dezember": 12,
+}
+
+
+@dataclass
+class NewsItem:
+    title: str
+    url: str
+    source: str
+    published_at: datetime | None  # timezone-aware (UTC) when known; None if undetermined
+
+
+def utc(dt: datetime) -> datetime:
+    """Treat naive datetimes as Europe/Berlin-ish local time and normalize to UTC-aware.
+
+    We don't need minute-level precision here (only used for same-day sorting
+    and a ~2 day cutoff), so a naive UTC stamp is good enough.
+    """
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def parse_german_date(text: str) -> datetime | None:
+    """Parse dates like '24.11.2026' or '24. November 2026' (also '16. Juli 2025')."""
+    text = text.strip().replace("\\", "")
+
+    m = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", text)
+    if m:
+        day, month, year = (int(g) for g in m.groups())
+        try:
+            return utc(datetime(year, month, day))
+        except ValueError:
+            return None
+
+    m = re.search(r"(\d{1,2})\.\s*([A-Za-zäöüÄÖÜ]+)\s*(\d{4})", text)
+    if m:
+        day = int(m.group(1))
+        month = GERMAN_MONTHS.get(m.group(2).lower())
+        year = int(m.group(3))
+        if month:
+            try:
+                return utc(datetime(year, month, day))
+            except ValueError:
+                return None
+
+    return None
+
+
+def fetch_html(url: str) -> str | None:
+    """GET a page's HTML, returning None (never raising) on any failure so a
+    single broken source never aborts the whole build."""
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        resp.raise_for_status()
+        return resp.text
+    except requests.RequestException:
+        return None
+
+
+def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_entry) -> list[NewsItem]:
+    """Shared parser for justiz.hamburg.de's teaser-list pages (used by both the
+    OLG and OVG Hamburg fetchers, which share the same CMS/markup).
+
+    `matches_entry(headline_text, topline_text)` decides whether a teaser
+    belongs to the court this fetcher cares about, and returns the title to
+    use (so callers can strip a shared "Gericht: " prefix).
+    """
+    from bs4 import BeautifulSoup
+    from urllib.parse import urljoin
+
+    soup = BeautifulSoup(html, "html.parser")
+    items = []
+    for teaser in soup.select("div.skhh-teaser"):
+        heading = teaser.select_one("h3.skhh-teaser-text__headline")
+        topline = teaser.select_one("span.skhh-teaser-text__topline")
+        link = teaser.select_one("a.skhh-teaser-text__link")
+        paragraph = teaser.select_one("p.skhh-teaser-text__paragraph")
+        if not heading or not link or not link.get("href"):
+            continue
+
+        title = matches_entry(heading.get_text(strip=True), topline.get_text(strip=True) if topline else "")
+        if not title:
+            continue
+
+        published_at = parse_german_date(paragraph.get_text()) if paragraph else None
+        items.append(
+            NewsItem(
+                title=title,
+                url=urljoin(base_url, link["href"]),
+                source=source,
+                published_at=published_at,
+            )
+        )
+    return items
+
+
+def fetch_rss(url: str, source: str) -> list[NewsItem]:
+    """Parse an RSS/Atom feed into NewsItems. Never raises; returns [] on failure
+    so one broken feed can't abort the whole build."""
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        resp.raise_for_status()
+    except requests.RequestException:
+        return []
+
+    parsed = feedparser.parse(resp.content)
+    items = []
+    for entry in parsed.entries:
+        title = getattr(entry, "title", None)
+        link = getattr(entry, "link", None)
+        if not title or not link:
+            continue
+
+        published_struct = getattr(entry, "published_parsed", None) or getattr(
+            entry, "updated_parsed", None
+        )
+        if published_struct:
+            published_at = utc(datetime.fromtimestamp(mktime(published_struct)))
+        else:
+            published_at = utc(datetime.now())
+
+        items.append(
+            NewsItem(title=title.strip(), url=link, source=source, published_at=published_at)
+        )
+    return items
