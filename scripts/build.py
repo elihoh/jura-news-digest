@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Builds docs/index.html: the daily legal-news overview page.
 
-Calls every fetcher, merges their items, drops anything older than the
-cutoff window, groups by source, and renders the Jinja2 template. Groups
+Calls every fetcher, merges their items, drops anything from before
+"today and the previous EXTRA_DAYS German calendar days", groups by
+source, and renders the Jinja2 template. Groups
 are sorted into three tiers: sources with current news first, then sources
 that work but have nothing new, then sources that can't be fetched right
 now (static link-only sources and real fetch failures). A single broken
@@ -30,7 +31,7 @@ from fetchers import (
     ovg_hamburg,
 )
 
-MAX_AGE = timedelta(days=2)
+EXTRA_DAYS = 2  # keep today plus this many previous calendar days (German dates)
 BERLIN_TZ = ZoneInfo("Europe/Berlin")  # handles CET/CEST automatically
 
 # (module, display name) in the order sources should appear on the page.
@@ -51,7 +52,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def fetch_all():
-    cutoff = datetime.now(timezone.utc) - MAX_AGE
+    # Calendar-date cutoff in German time, not a rolling 48h window: "today and
+    # the EXTRA_DAYS previous German calendar days", so the window's edges line
+    # up with actual dates (e.g. today=02.12. -> cutoff=00:00 on 30.11.) rather
+    # than an arbitrary time-of-day boundary that's harder to reason about.
+    cutoff_date = datetime.now(BERLIN_TZ).date() - timedelta(days=EXTRA_DAYS)
+    cutoff = datetime(cutoff_date.year, cutoff_date.month, cutoff_date.day, tzinfo=BERLIN_TZ)
+
     groups = []
     for module, display_name in SOURCES:
         error = None
