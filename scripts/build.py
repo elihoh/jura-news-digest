@@ -2,8 +2,10 @@
 """Builds docs/index.html: the daily legal-news overview page.
 
 Calls every fetcher, merges their items, drops anything older than the
-cutoff window (items with no known date are always kept), groups by source
-in a fixed display order, and renders the Jinja2 template. A single broken
+cutoff window, groups by source, and renders the Jinja2 template. Groups
+are sorted into three tiers: sources with current news first, then sources
+that work but have nothing new, then sources that can't be fetched right
+now (static link-only sources and real fetch failures). A single broken
 fetcher never aborts the whole build -- it's just logged and skipped.
 """
 
@@ -64,15 +66,29 @@ def fetch_all():
             kept = [i for i in items if i.published_at is None or i.published_at >= cutoff]
             kept.sort(key=lambda i: i.published_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
+        note = getattr(module, "NOTE", None)
+        # 0 = has current news, 1 = works fine but nothing current, 2 = can't be
+        # fetched at all right now (either a permanent static-link source, which
+        # always carries a NOTE, or a real fetch failure this run).
+        if kept:
+            tier = 0
+        elif error or note:
+            tier = 2
+        else:
+            tier = 1
+
         groups.append(
             {
                 "name": display_name,
                 "entries": kept,
                 "error": error,
                 "source_url": getattr(module, "SOURCE_URL", None),
-                "note": getattr(module, "NOTE", None),
+                "note": note,
+                "tier": tier,
             }
         )
+
+    groups.sort(key=lambda g: g["tier"])
     return groups
 
 
