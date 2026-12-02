@@ -100,6 +100,7 @@ def render(groups) -> str:
     return template.render(
         groups=groups,
         generated_at=datetime.now(BERLIN_TZ).strftime("%d.%m.%Y %H:%M Uhr"),
+        berlin_tz=BERLIN_TZ,
     )
 
 

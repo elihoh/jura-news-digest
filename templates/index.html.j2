@@ -243,7 +243,7 @@
             <span class="summary">{{ item.summary }}</span>
             {% endif %}
             {% if item.published_at %}
-            <span class="date">{{ item.published_at.strftime("%d.%m.%Y") }}</span>
+            <span class="date">{{ item.published_at.astimezone(berlin_tz).strftime("%d.%m.%Y") }}</span>
             {% endif %}
           </li>
           {% endfor %}
