@@ -167,7 +167,7 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
     return items
 
 
-SUMMARY_MAX_LENGTH = 200
+SUMMARY_MAX_LENGTH = 150
 
 
 def _clean_summary(raw: str) -> str | None:

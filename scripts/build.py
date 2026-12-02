@@ -11,6 +11,7 @@ fetcher never aborts the whole build -- it's just logged and skipped.
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import sys
 
 from jinja2 import Environment, FileSystemLoader
@@ -30,6 +31,7 @@ from fetchers import (
 )
 
 MAX_AGE = timedelta(days=2)
+BERLIN_TZ = ZoneInfo("Europe/Berlin")  # handles CET/CEST automatically
 
 # (module, display name) in the order sources should appear on the page.
 SOURCES = [
@@ -97,7 +99,7 @@ def render(groups) -> str:
     template = env.get_template("index.html.j2")
     return template.render(
         groups=groups,
-        generated_at=datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M UTC"),
+        generated_at=datetime.now(BERLIN_TZ).strftime("%d.%m.%Y %H:%M Uhr"),
     )
 
 
