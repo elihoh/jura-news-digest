@@ -26,6 +26,30 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/index.html
-          git diff --staged --quiet || git commit -m "Daily digest update"
-          git push
+
+          # docs/index.html is fully machine-generated, so on a rejected push
+          # (another run, or a manual push, landed first) there's nothing to
+          # merge -- just move onto the new tip and re-apply our freshly
+          # built file on top of it, then try again.
+          for attempt in 1 2 3 4 5; do
+            git add docs/index.html
+            if git diff --staged --quiet; then
+              echo "No changes to commit."
+              break
+            fi
+            git commit -m "Daily digest update"
+
+            if git push; then
+              echo "Pushed successfully."
+              break
+            fi
+
+            if [ "$attempt" = 5 ]; then
+              echo "::error::Push still rejected after 5 attempts, giving up."
+              exit 1
+            fi
+            echo "Push rejected (attempt $attempt/5), fetching latest and retrying..."
+            git fetch origin "${GITHUB_REF_NAME}"
+            git reset --mixed "origin/${GITHUB_REF_NAME}"
+            sleep $((attempt * 3))
+          done
