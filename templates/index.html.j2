@@ -9,6 +9,7 @@
     color-scheme: light dark;
     --page-bg: #f3f4f6;
     --card-bg: #ffffff;
+    --card-hover: #f8f9fb;
     --fg: #111827;
     --muted: #6b7280;
     --border: #e5e7eb;
@@ -17,11 +18,13 @@
     --error: #b91c1c;
     --error-bg: #fdecec;
     --news: #15803d;
+    --shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page-bg: #0b0d10;
       --card-bg: #17191d;
+      --card-hover: #1d2025;
       --fg: #e8eaed;
       --muted: #9aa1ab;
       --border: #2a2d33;
@@ -30,6 +33,7 @@
       --error: #ff8a80;
       --error-bg: #3a1a1a;
       --news: #4ade80;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     }
   }
   * { box-sizing: border-box; }
@@ -73,28 +77,53 @@
   main {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
   .card {
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 18px 20px;
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
   }
-  .card h2 {
-    font-size: 1.5rem;
+  .card.tier-muted {
+    opacity: 0.8;
+    border-style: dashed;
+    box-shadow: none;
+  }
+  .card > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .card > summary::-webkit-details-marker { display: none; }
+  .card > summary:hover { background: var(--card-hover); }
+  .card > summary h2 {
+    font-size: 1.4rem;
     font-weight: 700;
     letter-spacing: -0.01em;
-    margin: 0 0 10px;
+    margin: 0;
   }
-  .card.has-news h2 { color: var(--news); }
-  .card.tier-muted {
-    opacity: 0.75;
-    border-style: dashed;
+  .card.has-news > summary h2 { color: var(--news); }
+  .chevron {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: transform 0.18s ease;
+  }
+  .card[open] > summary .chevron { transform: rotate(180deg); }
+  .card-body {
+    padding: 0 20px 18px;
   }
   .tier-divider {
-    margin: 8px 0 -4px;
-    padding-top: 14px;
+    margin: 10px 0 -2px;
+    padding-top: 16px;
     border-top: 1px dashed var(--border);
     color: var(--muted);
     font-size: 0.75rem;
@@ -109,11 +138,11 @@
   }
   ul {
     list-style: none;
-    margin: 12px 0 0;
+    margin: 0;
     padding: 0;
   }
   li {
-    padding: 10px 0;
+    padding: 12px 0;
     border-top: 1px solid var(--border);
   }
   li:first-child { border-top: none; }
@@ -144,7 +173,6 @@
     font-weight: 400;
   }
   .fallback {
-    margin: 12px 0 0;
     padding: 12px 14px;
     border-radius: 10px;
     font-size: 0.9rem;
@@ -169,7 +197,9 @@
     text-decoration: underline;
   }
   footer {
-    margin-top: 40px;
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
     text-align: center;
     color: var(--muted);
     font-size: 0.8rem;
@@ -193,35 +223,40 @@
     <div class="tier-divider">Nicht automatisiert abrufbar</div>
     {% set ns.shown_divider = true %}
     {% endif %}
-    <section class="card{% if group.tier == 0 %} has-news{% elif group.tier == 2 %} tier-muted{% endif %}">
-      <h2>{{ group.name }}{% if group.entries %} <span class="count">({{ group.entries|length }})</span>{% endif %}</h2>
-      {% if group.error %}
-      <div class="fallback error">
-        ⚠️ Quelle aktuell nicht abrufbar ({{ group.error }}).
-        {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle →</a>{% endif %}
+    <details class="card{% if group.tier == 0 %} has-news{% elif group.tier == 2 %} tier-muted{% endif %}"{% if group.tier == 0 %} open{% endif %}>
+      <summary>
+        <h2>{{ group.name }}{% if group.entries %} <span class="count">({{ group.entries|length }})</span>{% endif %}</h2>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </summary>
+      <div class="card-body">
+        {% if group.error %}
+        <div class="fallback error">
+          ⚠️ Quelle aktuell nicht abrufbar ({{ group.error }}).
+          {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle →</a>{% endif %}
+        </div>
+        {% elif group.entries %}
+        <ul>
+          {% for item in group.entries %}
+          <li>
+            <a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.title }}</a>
+            {% if item.summary %}
+            <span class="summary">{{ item.summary }}</span>
+            {% endif %}
+            {% if item.published_at %}
+            <span class="date">{{ item.published_at.strftime("%d.%m.%Y") }}</span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="fallback empty">
+          Keine aktuellen Nachrichten der letzten Tage.
+          {% if group.note %}<span class="note">{{ group.note }}</span>{% endif %}
+          {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle →</a>{% endif %}
+        </div>
+        {% endif %}
       </div>
-      {% elif group.entries %}
-      <ul>
-        {% for item in group.entries %}
-        <li>
-          <a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.title }}</a>
-          {% if item.summary %}
-          <span class="summary">{{ item.summary }}</span>
-          {% endif %}
-          {% if item.published_at %}
-          <span class="date">{{ item.published_at.strftime("%d.%m.%Y") }}</span>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="fallback empty">
-        Keine aktuellen Nachrichten der letzten Tage.
-        {% if group.note %}<span class="note">{{ group.note }}</span>{% endif %}
-        {% if group.source_url %}<a href="{{ group.source_url }}" target="_blank" rel="noopener">Direkt zur Quelle →</a>{% endif %}
-      </div>
-      {% endif %}
-    </section>
+    </details>
     {% endfor %}
   </main>
 
