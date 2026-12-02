@@ -1,21 +1,20 @@
-"""FAZ.NET legal news via the "Einspruch" column.
+"""FAZ.NET legal news ("Einspruch" column).
 
-The two rubric feeds originally used here ("Recht & Steuern", "Staat und
-Recht") turned out to be abandoned -- their newest items were from 2023 and
-2017 respectively, even though the feed URLs themselves still return 200.
-"Einspruch" (FAZ's actual legal-affairs column) is live and updated on most
-weekdays: https://www.faz.net/rss/premium/einspruch/. Some Einspruch pieces
-are paywalled (FAZ+), but we only ever link out to the title, never show
-full text, so that's not a problem here. include_summary=True because this
-feed's <description> is a clean teaser sentence, not boilerplate.
+The RSS feed itself is live and clean (unlike the two abandoned rubric
+feeds originally tried here), but faz.net's robots.txt carries a blanket
+legal notice: "The use of robots or other automated means to access
+faz.net or collect or mine data without the express permission of faz.net
+is strictly prohibited." That's broader than a normal robots.txt Disallow
+rule and isn't limited to the RSS path, so -- same as BVerfG/juris/OVG
+Hamburg -- this stays a static link instead of an automated fetch.
 """
 
-from .common import NewsItem, fetch_rss
+from .common import NewsItem
 
-FEED_URL = "https://www.faz.net/rss/premium/einspruch/"
 SOURCE = "FAZ Recht"
 SOURCE_URL = "https://www.faz.net/einspruch/"
+NOTE = "faz.net untersagt in der robots.txt automatisierten Zugriff ohne ausdrückliche Erlaubnis, daher kein automatischer Abruf."
 
 
 def fetch() -> list[NewsItem]:
-    return fetch_rss(FEED_URL, SOURCE, include_summary=True)
+    return []
