@@ -104,13 +104,41 @@ def fetch_json(url: str) -> dict:
     return _get_with_retries(url).json()
 
 
+def _fetch_hamburg_justiz_detail_date(url: str) -> datetime | None:
+    """Each justiz.hamburg.de article page has its own authoritative
+    'Stand: DD.MM.YYYY' line. Returns None if it can't be fetched or found,
+    so the caller can skip the item rather than guess its age."""
+    from bs4 import BeautifulSoup
+
+    try:
+        html = fetch_html(url)
+    except FetchError:
+        return None
+
+    soup = BeautifulSoup(html, "html.parser")
+    for span in soup.select("span.skhh-topline"):
+        text = span.get_text(strip=True)
+        if text.startswith("Stand:"):
+            return parse_german_date(text)
+    return None
+
+
 def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_entry) -> list[NewsItem]:
-    """Shared parser for justiz.hamburg.de's teaser-list pages (used by both the
-    OLG and OVG Hamburg fetchers, which share the same CMS/markup).
+    """Shared parser for justiz.hamburg.de's teaser-list pages (used by the
+    OLG Hamburg fetcher; OVG Hamburg shares the same CMS/markup but is
+    currently a static link, see ovg_hamburg.py).
 
     `matches_entry(headline_text, topline_text)` decides whether a teaser
     belongs to the court this fetcher cares about, and returns the title to
     use (so callers can strip a shared "Gericht: " prefix).
+
+    The listing's own teaser text does NOT reliably contain a date -- some
+    teasers (e.g. general fraud-warning notices) never mention one at all,
+    which used to make those items show up as "undated" and therefore
+    always-displayed regardless of true age (a 2025 article was showing up
+    as if current). So each matched item's own detail page is fetched for
+    its authoritative 'Stand: DD.MM.YYYY' date instead; items whose date
+    can't be determined are skipped rather than shown with a guessed date.
     """
     from bs4 import BeautifulSoup
     from urllib.parse import urljoin
@@ -121,7 +149,6 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
         heading = teaser.select_one("h3.skhh-teaser-text__headline")
         topline = teaser.select_one("span.skhh-teaser-text__topline")
         link = teaser.select_one("a.skhh-teaser-text__link")
-        paragraph = teaser.select_one("p.skhh-teaser-text__paragraph")
         if not heading or not link or not link.get("href"):
             continue
 
@@ -129,14 +156,13 @@ def parse_hamburg_justiz_teasers(html: str, base_url: str, source: str, matches_
         if not title:
             continue
 
-        published_at = parse_german_date(paragraph.get_text()) if paragraph else None
+        url = urljoin(base_url, link["href"])
+        published_at = _fetch_hamburg_justiz_detail_date(url)
+        if published_at is None:
+            continue
+
         items.append(
-            NewsItem(
-                title=title,
-                url=urljoin(base_url, link["href"]),
-                source=source,
-                published_at=published_at,
-            )
+            NewsItem(title=title, url=url, source=source, published_at=published_at)
         )
     return items
 
